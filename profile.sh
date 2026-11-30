@@ -77,22 +77,33 @@ jd() {
     jv --project=docs
 }
 
-# Rebase the current branch onto BASE (default: main) after some of its first
-# commits were squash-merged into BASE on GitHub. A prefix of the branch is
-# considered merged if its diff matches a commit of BASE, prefixes are matched
-# one after the other so several stacked PRs merged separately are detected.
+# Rebase BRANCH (default: the current one) onto BASE (default: main) after some
+# of its first commits were squash-merged into BASE on GitHub. A prefix of the
+# branch is considered merged if its diff matches a commit of BASE, prefixes are
+# matched one after the other so several stacked PRs merged separately are
+# detected. If BRANCH is checked out in a worktree, it is rebased there,
+# otherwise it is rebased with `git replay` without checking it out.
 rebase_merged() {
-    local base=${1:-main} upstream fork from last id commit squashed
+    local branch=${1:-$(git branch --show-current)} base=${2:-main}
+    local upstream fork from last id commit squashed worktree
+    if [ -z "$branch" ]; then
+        echo 'Usage: rebase_merged [BRANCH [BASE]]' >&2
+        return 2
+    fi
+    git rev-parse --verify -q "refs/heads/$branch" >/dev/null || {
+        echo "No branch $branch" >&2
+        return 1
+    }
     upstream=$base
     if git rev-parse --verify -q "refs/remotes/origin/$base" >/dev/null; then
         git fetch -q origin "$base" || return $?
         upstream=origin/$base
     fi
-    fork=$(git merge-base "$upstream" HEAD) || return $?
+    fork=$(git merge-base "$upstream" "$branch") || return $?
     squashed=$(git log -p --no-merges "$fork..$upstream" | git patch-id --stable | cut -d' ' -f1)
     from=$fork
     last=
-    for commit in $(git rev-list --reverse "$fork..HEAD"); do
+    for commit in $(git rev-list --reverse "$fork..$branch"); do
         id=$(git diff "$from" "$commit" | git patch-id --stable | cut -d' ' -f1)
         if [ -n "$id" ] && grep -qxF "$id" <<< "$squashed"; then
             from=$commit
@@ -100,9 +111,21 @@ rebase_merged() {
         fi
     done
     if [ -z "$last" ]; then
-        echo "No prefix of the branch was squash-merged into $upstream" >&2
+        echo "No prefix of $branch was squash-merged into $upstream" >&2
         return 1
     fi
-    echo "Dropping $(git rev-list --count "$fork..$last") commits up to $(git log -1 --format='%h %s' "$last")"
-    git rebase --onto "$upstream" "$last"
+    echo "Dropping $(git rev-list --count "$fork..$last") commits of $branch up to $(git log -1 --format='%h %s' "$last")"
+    worktree=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
+        /^worktree / { path = substr($0, 10) }
+        $0 == ref { print path }
+    ')
+    if [ -n "$worktree" ]; then
+        git -C "$worktree" rebase --onto "$upstream" "$last"
+    else
+        # `git replay` stops at the first conflict without changing anything
+        git replay --ref-action=update --onto "$upstream" "$last..$branch" || {
+            echo "Conflict, run: wt switch $branch && git rebase --onto $upstream $last" >&2
+            return 1
+        }
+    fi
 }
