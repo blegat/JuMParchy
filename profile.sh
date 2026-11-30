@@ -76,3 +76,33 @@ jt() {
 jd() {
     jv --project=docs
 }
+
+# Rebase the current branch onto BASE (default: main) after some of its first
+# commits were squash-merged into BASE on GitHub. A prefix of the branch is
+# considered merged if its diff matches a commit of BASE, prefixes are matched
+# one after the other so several stacked PRs merged separately are detected.
+rebase_merged() {
+    local base=${1:-main} upstream fork from last id commit squashed
+    upstream=$base
+    if git rev-parse --verify -q "refs/remotes/origin/$base" >/dev/null; then
+        git fetch -q origin "$base" || return $?
+        upstream=origin/$base
+    fi
+    fork=$(git merge-base "$upstream" HEAD) || return $?
+    squashed=$(git log -p --no-merges "$fork..$upstream" | git patch-id --stable | cut -d' ' -f1)
+    from=$fork
+    last=
+    for commit in $(git rev-list --reverse "$fork..HEAD"); do
+        id=$(git diff "$from" "$commit" | git patch-id --stable | cut -d' ' -f1)
+        if [ -n "$id" ] && grep -qxF "$id" <<< "$squashed"; then
+            from=$commit
+            last=$commit
+        fi
+    done
+    if [ -z "$last" ]; then
+        echo "No prefix of the branch was squash-merged into $upstream" >&2
+        return 1
+    fi
+    echo "Dropping $(git rev-list --count "$fork..$last") commits up to $(git log -1 --format='%h %s' "$last")"
+    git rebase --onto "$upstream" "$last"
+}
