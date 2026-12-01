@@ -1,6 +1,14 @@
 alias gp='git push'
 alias gpf='git push --force-with-lease'
 
+gl() {
+    if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
+        git lolao "$@"
+    else
+        git lola "$@"
+    fi
+}
+
 # We only install nvim and not vim so let's make vim shortcut to nvim
 alias vim='nvim'
 
