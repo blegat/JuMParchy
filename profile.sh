@@ -1,5 +1,13 @@
-alias gp='git push'
 alias gpf='git push --force-with-lease'
+
+unalias gp 2>/dev/null || true
+gp() {
+    if [ "$#" -eq 1 ] && [[ $1 != -* ]]; then
+        git push main "$1"
+    else
+        git push "$@"
+    fi
+}
 
 gl() {
     if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
