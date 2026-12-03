@@ -9,6 +9,19 @@ gp() {
     fi
 }
 
+_gp() {
+    local branch
+    COMPREPLY=()
+    if [ "$COMP_CWORD" -eq 1 ]; then
+        while IFS= read -r branch; do
+            if [[ $branch == "$2"* ]]; then
+                COMPREPLY+=("$branch")
+            fi
+        done < <(git for-each-ref --format='%(refname:lstrip=2)' refs/heads 2>/dev/null)
+    fi
+}
+complete -o default -F _gp gp
+
 gl() {
     if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
         git lolao "$@"
