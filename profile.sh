@@ -3,14 +3,13 @@ alias gpf='git push --force-with-lease'
 unalias gp 2>/dev/null || true
 gp() {
     if [ "$#" -eq 1 ] && [[ $1 != -* ]]; then
-        local branch="refs/heads/$1" remote destination
+        local branch="refs/heads/$1" remote
         if ! git show-ref --verify --quiet "$branch"; then
             printf 'No local branch named %s\n' "$1" >&2
             return 1
         fi
         remote=$(git config --default origin --get "branch.$1.remote") || return
-        destination=$(git config --default "$branch" --get "branch.$1.merge") || return
-        git push --no-follow-tags -- "$remote" "$branch:$destination"
+        git push --no-follow-tags -- "$remote" "$branch:$branch"
     else
         git push "$@"
     fi
