@@ -1,7 +1,19 @@
-alias gpf='git push --force-with-lease'
-
-unalias gp 2>/dev/null || true
+unalias gp gpf 2>/dev/null || true
 gp() {
+    _git_push_branch "" "$@"
+}
+
+gpf() {
+    _git_push_branch --force-with-lease "$@"
+}
+
+_git_push_branch() {
+    local -a push=(git push)
+    if [ -n "$1" ]; then
+        push+=("$1")
+    fi
+    shift
+
     if [ "$#" -eq 1 ] && [[ $1 != -* ]]; then
         local branch="refs/heads/$1" remote
         if ! git show-ref --verify --quiet "$branch"; then
@@ -9,10 +21,9 @@ gp() {
             return 1
         fi
         remote=$(git config --default origin --get "branch.$1.remote") || return
-        git push --no-follow-tags -- "$remote" "$branch:$branch"
-    else
-        git push "$@"
+        set -- --no-follow-tags -- "$remote" "$branch:$branch"
     fi
+    "${push[@]}" "$@"
 }
 
 _gp() {
@@ -26,7 +37,7 @@ _gp() {
         done < <(git for-each-ref --format='%(refname:lstrip=2)' refs/heads 2>/dev/null)
     fi
 }
-complete -o default -F _gp gp
+complete -o default -F _gp gp gpf
 
 gl() {
     if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
