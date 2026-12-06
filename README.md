@@ -22,7 +22,6 @@ First, install [omarchy](https://omarchy.org/), then clone this repo anywhere, `
 $ bash bin/setup.sh
 ```
 You can rerun the script to apply changes without duplicating its configuration.
-Some tools, including Zotero MCP, can be upgraded on reruns.
 
 ## How does it work?
 
@@ -56,11 +55,12 @@ run `git pull` and then `bash bin/setup.sh` after each omarchy update.
 
 ## Zotero MCP
 
-`bin/zotero.sh` installs or upgrades [Zotero MCP](https://github.com/54yyyu/zotero-mcp)
+`bin/zotero.sh` installs [Zotero MCP](https://github.com/54yyyu/zotero-mcp)
 with PDF support using `uv`. It registers a local server in Codex and Claude
-Code when those commands are available. Rerunning the script preserves an existing `zotero`
-server entry. You can run `bash bin/zotero.sh` on its own if you install an
-assistant later.
+Code when those commands are available. Rerunning the script leaves a
+PDF-enabled install and existing `zotero` server entries alone. Use
+`uv tool upgrade zotero-mcp-server` when you want to update the tool.
+You can run `bash bin/zotero.sh` on its own if you install an assistant later.
 
 1. In Zotero, open **Settings → Advanced** and enable **Allow other applications
    on this computer to communicate with Zotero**.
