@@ -45,6 +45,11 @@ if command -v claude >/dev/null; then
     doing "$desc"
     claude mcp add --scope user zotero --env ZOTERO_LOCAL=true -- "$zotero_mcp" serve
   fi
+
+  # The skill ships with the package upgraded above: --force keeps the copy in
+  # ~/.claude/skills in step with it.
+  doing "Install the zotero-cli skill in Claude Code"
+  "$zotero_mcp" install-skill --target claude-user --force
 fi
 
 printf '%s\n' \
