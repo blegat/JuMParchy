@@ -23,9 +23,26 @@ if ! command -v uv >/dev/null; then
   omarchy-pkg-add uv
 fi
 
-doing "Ensure Zotero MCP is installed with PDF support"
-uv tool install 'zotero-mcp-server[pdf]'
 zotero_mcp="$(uv tool dir --bin)/zotero-mcp"
+desc="Install Zotero MCP with PDF support"
+if [[ -x "$zotero_mcp" ]] && uv tool list --show-extras --color never |
+  grep -Ex 'zotero-mcp-server [^ ]+ \[extras: ([^]]*, )?pdf(, [^]]*)?\]' >/dev/null; then
+  ok "$desc"
+else
+  doing "$desc"
+  uv tool install 'zotero-mcp-server[pdf]'
+fi
+
+claude_zotero_skill_is_current() {
+  local tool_dir packaged_skill
+  tool_dir="$(uv tool dir)/zotero-mcp-server"
+  for packaged_skill in "$tool_dir"/lib/python*/site-packages/zotero_mcp/skills/zotero-cli; do
+    if diff -qr -- "$packaged_skill" "$HOME/.claude/skills/zotero-cli" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
 
 if command -v codex >/dev/null; then
   desc="Register Zotero MCP in Codex"
@@ -46,10 +63,13 @@ if command -v claude >/dev/null; then
     claude mcp add --scope user zotero --env ZOTERO_LOCAL=true -- "$zotero_mcp" serve
   fi
 
-  # The skill ships with the package upgraded above: --force keeps the copy in
-  # ~/.claude/skills in step with it.
-  doing "Install the zotero-cli skill in Claude Code"
-  "$zotero_mcp" install-skill --target claude-user --force
+  desc="Install the zotero-cli skill in Claude Code"
+  if claude_zotero_skill_is_current; then
+    ok "$desc"
+  else
+    doing "$desc"
+    "$zotero_mcp" install-skill --target claude-user --force
+  fi
 fi
 
 printf '%s\n' \
