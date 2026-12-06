@@ -54,9 +54,16 @@ if command -v codex >/dev/null; then
   fi
 fi
 
-if command -v claude >/dev/null; then
+if claude_bin="$(command -v claude)"; then
+  # Match the config used by Omarchy's account dispatcher, if it is in use.
+  claude_home="${CLAUDE_CONFIG_DIR:-}"
+  if [[ -z "$claude_home" && "$claude_bin" == */omarchy/agent-accounts/bin/claude ]]; then
+    claude_home="$(omarchy-agent-account-home claude)"
+  fi
+
   desc="Register Zotero MCP in Claude Code"
-  if claude mcp get zotero >/dev/null 2>&1; then
+  # `claude mcp get` health-checks the server. Setup only needs the saved entry.
+  if jq -e '.mcpServers | objects | has("zotero")' "${claude_home:-$HOME}/.claude.json" >/dev/null 2>&1; then
     ok "$desc"
   else
     doing "$desc"
