@@ -18,3 +18,35 @@ ok "Allow Zotero to access the keyring"
 link "Add Zotero desktop entry" \
   /var/lib/flatpak/exports/share/applications/org.zotero.Zotero.desktop \
   "$HOME/.local/share/applications"
+
+if ! command -v uv >/dev/null; then
+  omarchy-pkg-add uv
+fi
+
+doing "Install Zotero MCP"
+uv tool install zotero-mcp-server
+zotero_mcp="$(uv tool dir --bin)/zotero-mcp"
+
+if command -v codex >/dev/null; then
+  desc="Register Zotero MCP in Codex"
+  if codex mcp get zotero >/dev/null 2>&1; then
+    ok "$desc"
+  else
+    doing "$desc"
+    codex mcp add zotero --env ZOTERO_LOCAL=true -- "$zotero_mcp" serve
+  fi
+fi
+
+if command -v claude >/dev/null; then
+  desc="Register Zotero MCP in Claude Code"
+  if claude mcp get zotero >/dev/null 2>&1; then
+    ok "$desc"
+  else
+    doing "$desc"
+    claude mcp add --scope user zotero --env ZOTERO_LOCAL=true -- "$zotero_mcp" serve
+  fi
+fi
+
+printf '%s\n' \
+  'In Zotero, open Settings → Advanced and enable “Allow other applications on this computer to communicate with Zotero”.' \
+  'Keep Zotero open and restart your assistant to connect.'

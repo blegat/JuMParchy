@@ -7,7 +7,7 @@ What does it do ?
 - ✓ Replace the Omarchy screensaver logo with the JuMP logo
 - ✓ Configure NeoVim for Julia in a way that's familiar to the Julia VS code extension
 - ✓ Configure NeoVim for LaTeX
-- ✓ Install Zotero
+- ✓ Install Zotero and connect it to Codex and Claude Code via Zotero MCP
 - ✓ Keep the laptop’s occupied workspace numbers when closing the lid with one external display
 
 What does it not do ?
@@ -53,6 +53,27 @@ Then, it has migration scripts for the files in `~/.config` that were modified, 
 Our script create symlinks in `~/.config` so they shouldn't be overwritten by omarchy updates.
 Running `bin/setup.sh` also adds a post-update hook to omarchy that
 run `git pull` and then `bash bin/setup.sh` after each omarchy update.
+
+## Zotero MCP
+
+`bin/zotero.sh` installs [Zotero MCP](https://github.com/54yyyu/zotero-mcp)
+with `uv` and registers a local server in Codex and Claude Code when those
+commands are available. Rerunning the script preserves an existing `zotero`
+server entry. You can run `bash bin/zotero.sh` on its own if you install an
+assistant later.
+
+1. In Zotero, open **Settings → Advanced** and enable **Allow other applications
+   on this computer to communicate with Zotero**.
+2. Keep Zotero open and restart your assistant. Run `/mcp` to check the connection,
+   then ask it to list your Zotero collections.
+
+Local reads need no API key. To opt in to writes with Zotero 10 or later, run
+`"$(uv tool dir --bin)/zotero-mcp" authorize-local` while Zotero is open and
+approve the request in Zotero. For Claude Desktop, run
+`"$(uv tool dir --bin)/zotero-mcp" setup`. For the alternative CLI skill route
+in a project, run `"$(uv tool dir --bin)/zotero-mcp" install-skill` there.
+See the [upstream client setup guide](https://github.com/54yyyu/zotero-mcp/blob/main/docs/getting-started.md)
+for other clients.
 
 ## Clamshell workspaces
 
