@@ -1,13 +1,11 @@
 --- monitor-workspaces.lua
 +++ monitor-workspaces.lua
-@@ -29,6 +29,7 @@
- local STATE_DIR = paths.state_home .. "/omarchy"
- local STATE_FILE = STATE_DIR .. "/monitor-workspaces"
- local MERGED_FILE = STATE_DIR .. "/monitor-workspaces-merged"
-+local LAPTOP_FILE = STATE_DIR .. "/monitor-workspaces-laptop"
-
- local M = { slots = SLOTS }
-
+@@ -35,3 +35,5 @@
++local LAPTOP_FILE = paths.state_home .. "/omarchy/monitor-workspaces-laptop"
++
+ -- Identity -> block, kept across sessions.
+ local blocks = {}
+ local written = nil
 @@ -72,9 +73,10 @@
    end
 
