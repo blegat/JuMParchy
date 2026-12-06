@@ -23,8 +23,8 @@ if ! command -v uv >/dev/null; then
   omarchy-pkg-add uv
 fi
 
-doing "Install Zotero MCP"
-uv tool install zotero-mcp-server
+doing "Install or upgrade Zotero MCP with PDF support"
+uv tool install --upgrade 'zotero-mcp-server[pdf]'
 zotero_mcp="$(uv tool dir --bin)/zotero-mcp"
 
 if command -v codex >/dev/null; then

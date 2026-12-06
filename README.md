@@ -21,8 +21,8 @@ First, install [omarchy](https://omarchy.org/), then clone this repo anywhere, `
 ```sh
 $ bash bin/setup.sh
 ```
-The script is *idempotent* which means that running it again should just leave your system unchanged.
-This allows making changes to the script and re-running it to update the system while making the part that weren't changed unaffected.
+You can rerun the script to apply changes without duplicating its configuration.
+Some tools, including Zotero MCP, can be upgraded on reruns.
 
 ## How does it work?
 
@@ -56,9 +56,9 @@ run `git pull` and then `bash bin/setup.sh` after each omarchy update.
 
 ## Zotero MCP
 
-`bin/zotero.sh` installs [Zotero MCP](https://github.com/54yyyu/zotero-mcp)
-with `uv` and registers a local server in Codex and Claude Code when those
-commands are available. Rerunning the script preserves an existing `zotero`
+`bin/zotero.sh` installs or upgrades [Zotero MCP](https://github.com/54yyyu/zotero-mcp)
+with PDF support using `uv`. It registers a local server in Codex and Claude
+Code when those commands are available. Rerunning the script preserves an existing `zotero`
 server entry. You can run `bash bin/zotero.sh` on its own if you install an
 assistant later.
 
