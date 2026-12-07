@@ -8,6 +8,7 @@ What does it do ?
 - ✓ Configure NeoVim for Julia in a way that's familiar to the Julia VS code extension
 - ✓ Configure NeoVim for LaTeX
 - ✓ Install Zotero and connect it to Codex and Claude Code via Zotero MCP
+- ✓ Install and enable the [OmaProton VPN](https://github.com/grichard99/omaproton-vpn) bar widget. Open it to install the Proton VPN CLI and sign in.
 - ✓ Keep the laptop’s occupied workspace numbers when closing the lid with one external display
 
 What does it not do ?

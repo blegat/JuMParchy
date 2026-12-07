@@ -16,6 +16,10 @@ ensure_line "Source profile.sh from ~/.bashrc" \
 omarchy-pkg-add inkscape
 omarchy-pkg-add vlc vlc-plugin-ffmpeg
 
+if [[ ! -f "$HOME/.config/omarchy/plugins/io.github.grichard99.omaproton-vpn/manifest.json" ]]; then
+  omarchy plugin add https://github.com/grichard99/omaproton-vpn --enable --yes
+fi
+
 "$SCRIPT_DIR/git.sh"
 "$SCRIPT_DIR/worktrunk.sh"
 "$SCRIPT_DIR/julia.sh"
