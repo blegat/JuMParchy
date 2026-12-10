@@ -104,7 +104,7 @@ alias jformat="julia -e 'using JuliaFormatter; format(\"src\"); format(\"test\")
 alias jformatall="julia -e 'using JuliaFormatter; format(\".\", verbose=true)'"
 alias pluto="julia -e 'import Pluto; Pluto.run()'"
 
-export PATH=/home/blegat/.julia/bin${PATH:+:${PATH}}
+export PATH="$HOME/.juliaup/bin:$HOME/.julia/bin${PATH:+:$PATH}"
 
 # Julia REPL for Vim
 jv() {
