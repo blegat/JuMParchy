@@ -37,17 +37,8 @@ resume_pane() {
 }
 
 socket=$(herdr status server --json | jq -er 'select(.running) | .socket')
-commands=$(herdr agent list | jq -r '
-  .result.agents[] | select(.agent == "codex") |
-  if .agent_session.kind != "id" or .agent_session.agent != "codex"
-      or (.agent_session.value // "") == "" then
-    error("No Codex session ID for " + .pane_id)
-  else
-    ["resume_pane", .pane_id, .cwd, .agent_session.value,
-     (.name // ("codex-" + .terminal_id))] |
-    @sh + " || failed=1"
-  end
-')
+bin=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
+commands=$(herdr agent list | python3 "$bin/herdr-codex-sessions.py")
 if [[ -z $commands ]]; then
   echo "No running Codex panes to save." >&2
   exit 1

@@ -97,4 +97,6 @@ an agent. You can run it again if a pane was busy.
 The save command writes an executable script to
 `${XDG_STATE_HOME:-$HOME/.local/state}/jumparchy/herdr-codex/resume.sh`.
 It replaces the previous script only after capturing all running Codex panes
-in the selected Herdr session.
+in the selected Herdr session. If Herdr has no session ID for a pane, the
+command checks the foreground Codex process for its open conversation file.
+It can also save an explicit `codex resume <id>` waiting at the directory prompt.
