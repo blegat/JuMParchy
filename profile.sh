@@ -140,8 +140,9 @@ jd() {
 # of its first commits were squash-merged into BASE on GitHub. A prefix of the
 # branch is considered merged if its diff matches a commit of BASE, prefixes are
 # matched one after the other so several stacked PRs merged separately are
-# detected. If BRANCH is checked out in a worktree, it is rebased there,
-# otherwise it is rebased with `git replay` without checking it out.
+# detected. Rebase BRANCH in its worktree if checked out, or use `git replay`
+# otherwise. Move other local branches on the rebased commits with them unless
+# they are checked out in a worktree.
 rebase_merged() {
     local branch=${1:-$(git branch --show-current)} base=${2:-main}
     local upstream fork from last id commit squashed worktree
@@ -179,11 +180,19 @@ rebase_merged() {
         $0 == ref { print path }
     ')
     if [ -n "$worktree" ]; then
-        git -C "$worktree" rebase --onto "$upstream" "$last"
+        git -C "$worktree" rebase --update-refs --onto "$upstream" "$last"
     else
+        # List branches explicitly because `git replay --contained` would
+        # also move branches checked out in other worktrees.
+        local -a other_refs
+        mapfile -t other_refs < <(
+            git for-each-ref --merged="$branch" --no-merged="$last" \
+                --exclude="refs/heads/$branch" --omit-empty \
+                --format='%(if:equals=)%(worktreepath)%(then)%(refname)%(end)' refs/heads
+        )
         # `git replay` stops at the first conflict without changing anything
-        git replay --ref-action=update --onto "$upstream" "$last..$branch" || {
-            echo "Conflict, run: wt switch $branch && git rebase --onto $upstream $last" >&2
+        git replay --ref-action=update --onto "$upstream" "$last..$branch" "${other_refs[@]}" || {
+            echo "Conflict, run: wt switch $branch && git rebase --update-refs --onto $upstream $last" >&2
             return 1
         }
     fi
