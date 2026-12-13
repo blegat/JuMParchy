@@ -15,12 +15,25 @@ _git_push_branch() {
     shift
 
     if [ "$#" -eq 1 ] && [[ $1 != -* ]]; then
-        local branch="refs/heads/$1" remote
-        if ! git show-ref --verify --quiet "$branch"; then
-            printf 'No local branch named %s\n' "$1" >&2
+        local branch="refs/heads/$1" remote=""
+        if git remote get-url -- "$1" >/dev/null 2>&1; then
+            remote=$1
+        fi
+        if git show-ref --verify --quiet "$branch"; then
+            if [ -n "$remote" ]; then
+                printf '%s is both a remote and a local branch\n' "$1" >&2
+                return 1
+            fi
+            remote=$(git config --default origin --get "branch.$1.remote") || return
+        elif [ -n "$remote" ]; then
+            branch=$(git symbolic-ref --quiet HEAD) || {
+                echo 'Cannot push the current branch with a detached HEAD' >&2
+                return 1
+            }
+        else
+            printf 'No remote or local branch named %s\n' "$1" >&2
             return 1
         fi
-        remote=$(git config --default origin --get "branch.$1.remote") || return
         set -- --no-follow-tags -- "$remote" "$branch:$branch"
     fi
     "${push[@]}" "$@"
@@ -29,7 +42,7 @@ _git_push_branch() {
 _gp() {
     local branch
     COMPREPLY=()
-    if [ "$COMP_CWORD" -eq 1 ]; then
+    if (( COMP_CWORD == 1 || COMP_CWORD == 2 )); then
         while IFS= read -r branch; do
             if [[ $branch == "$2"* ]]; then
                 COMPREPLY+=("$branch")
