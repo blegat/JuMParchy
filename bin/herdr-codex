@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script="${XDG_STATE_HOME:-$HOME/.local/state}/jumparchy/herdr-codex/resume.sh"
+case "${1:-}" in
+  restore)
+    if [[ ! -x $script ]]; then
+      echo "No saved script at $script. Run herdr-codex save before rebooting." >&2
+      exit 1
+    fi
+    exec "$script"
+    ;;
+  save) ;;
+  *) echo "Usage: herdr-codex {save|restore}" >&2; exit 2 ;;
+esac
+
+# Copy this function into the saved script so it can also run on its own.
+resume_pane() {
+  local pane=$1 cwd=$2 session=$3 name=$4 agent
+  agent=$(herdr pane get "$pane" | jq -er --arg cwd "$cwd" --arg pane "$pane" '
+    .result.pane | select(.pane_id == $pane) |
+    if .cwd != $cwd then error("Directory changed in " + $pane)
+    else .agent // "" end
+  ') || return 1
+  if [[ -n $agent ]]; then
+    echo "Skipping $pane ($agent is running)"
+    return 0
+  fi
+  if [[ ${HERDR_PANE_ID:-} == "$pane" && $calling_socket == "$HERDR_SOCKET_PATH" && -t 0 ]]; then
+    # This script owns the foreground here. Resume locally after the other panes.
+    own_cwd=$cwd
+    own_session=$session
+    return 0
+  fi
+  echo "Resuming Codex in $pane ($cwd)"
+  herdr agent start "$name" --pane "$pane" --kind codex -- resume "$session"
+}
+
+socket=$(herdr status server --json | jq -er 'select(.running) | .socket')
+commands=$(herdr agent list | jq -r '
+  .result.agents[] | select(.agent == "codex") |
+  if .agent_session.kind != "id" or .agent_session.agent != "codex"
+      or (.agent_session.value // "") == "" then
+    error("No Codex session ID for " + .pane_id)
+  else
+    ["resume_pane", .pane_id, .cwd, .agent_session.value,
+     (.name // ("codex-" + .terminal_id))] |
+    @sh + " || failed=1"
+  end
+')
+if [[ -z $commands ]]; then
+  echo "No running Codex panes to save." >&2
+  exit 1
+fi
+
+umask 077
+mkdir -p -- "${script%/*}"
+temp=$(mktemp -- "$script.XXXXXX")
+trap 'rm -f -- "$temp"' EXIT
+{
+  echo '#!/usr/bin/env bash'
+  echo 'set -euo pipefail'
+  echo 'calling_socket=${HERDR_SOCKET_PATH:-}'
+  printf 'export HERDR_SOCKET_PATH=%q\n' "$socket"
+  declare -f resume_pane
+  echo 'failed=0'
+  echo 'own_session=""'
+  printf '%s\n' "$commands"
+  cat <<'SH'
+if [[ -n $own_session ]]; then
+  (cd -- "$own_cwd" && codex resume "$own_session") || failed=1
+fi
+exit "$failed"
+SH
+} > "$temp"
+chmod 700 "$temp"
+mv -T -- "$temp" "$script"
+printf 'Saved %s Codex pane(s) to %s\n' "$(wc -l <<< "$commands")" "$script"

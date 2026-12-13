@@ -86,3 +86,15 @@ full. Reopening the lid returns the workspaces to their original displays and sl
 `bin/config.sh` builds the Hyprland override from the installed Omarchy module.
 If an Omarchy update changes the code the patch depends on, JuMParchy reports the
 mismatch and Hyprland uses Omarchy’s workspace behavior.
+
+## Resume Codex in Herdr after a reboot
+
+Run `herdr-codex save` before rebooting, while the Codex conversations are open.
+After logging back in, open Herdr and run `herdr-codex restore` once from a shell.
+It starts each conversation in its original pane and skips panes already running
+an agent. You can run it again if a pane was busy.
+
+The save command writes an executable script to
+`${XDG_STATE_HOME:-$HOME/.local/state}/jumparchy/herdr-codex/resume.sh`.
+It replaces the previous script only after capturing all running Codex panes
+in the selected Herdr session.

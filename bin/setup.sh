@@ -13,6 +13,9 @@ link "Use JuMP logo as screensaver" \
 ensure_line "Source profile.sh from ~/.bashrc" \
   "$HOME/.bashrc" "source $ROOT_SRC/profile.sh"
 
+mkdir -p "$HOME/.local/bin"
+link "Install Herdr Codex recovery command" "$SCRIPT_DIR/herdr-codex" "$HOME/.local/bin/herdr-codex"
+
 omarchy-pkg-add inkscape
 omarchy-pkg-add vlc vlc-plugin-ffmpeg
 
