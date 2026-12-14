@@ -141,8 +141,8 @@ jd() {
 # branch is considered merged if its diff matches a commit of BASE, prefixes are
 # matched one after the other so several stacked PRs merged separately are
 # detected. Rebase BRANCH in its worktree if checked out, or use `git replay`
-# otherwise. Move other local branches on the rebased commits with them unless
-# they are checked out in a worktree.
+# otherwise. Move local branches with the rewritten commits, skipping dirty
+# worktrees.
 rebase_merged() {
     local branch=${1:-$(git branch --show-current)} base=${2:-main}
     local upstream fork from last id commit squashed worktree
@@ -175,25 +175,87 @@ rebase_merged() {
         return 1
     fi
     echo "Dropping $(git rev-list --count "$fork..$last") commits of $branch up to $(git log -1 --format='%h %s' "$last")"
-    worktree=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '
-        /^worktree / { path = substr($0, 10) }
-        $0 == ref { print path }
-    ')
-    if [ -n "$worktree" ]; then
-        git -C "$worktree" rebase --update-refs --onto "$upstream" "$last"
+
+    local ref old new changes refs
+    local -A worktrees=() tips=() rewritten=()
+    refs=$(git for-each-ref --format='%(refname)%09%(objectname)%09%(worktreepath)' refs/heads) || return
+    while IFS=$'\t' read -r ref old worktree; do
+        if [ -n "$worktree" ]; then
+            worktrees[$ref]=$worktree
+            tips[$ref]=$old
+        fi
+    done <<< "$refs"
+
+    local target=refs/heads/$branch
+    if [ -n "${worktrees[$target]-}" ]; then
+        # --update-refs skips checked-out branches. Capture Git's old/new
+        # commit pairs on fd 3, separate from the usual rebase output.
+        changes=$(git -C "${worktrees[$target]}" \
+            -c hook.rebase-merged.event=post-rewrite \
+            -c "hook.rebase-merged.command=sh -c 'cat >&3'" \
+            rebase --update-refs --onto "$upstream" "$last" 3>&1 >&2) || return
+        while read -r old new; do
+            if [ -n "$old" ]; then
+                rewritten[$old]=$new
+            fi
+        done <<< "$changes"
+
+        # Git omits commits that became empty from post-rewrite. Their
+        # branches follow the rewritten parent, as with --update-refs.
+        local parent onto
+        onto=$(git rev-parse "$upstream") || return
+        if [ -n "$changes" ] || [ "$(git rev-parse "$target")" = "$onto" ]; then
+            rewritten[$last]=$onto
+        fi
+        while read -r old parent; do
+            if [ -n "$parent" ] && [ -z "${rewritten[$old]-}" ]; then
+                rewritten[$old]=${rewritten[$parent]-}
+            fi
+        done < <(git rev-list --reverse --topo-order --parents "$last..${tips[$target]}")
+        unset 'rewritten[$last]'
     else
-        # List branches explicitly because `git replay --contained` would
-        # also move branches checked out in other worktrees.
-        local -a other_refs
-        mapfile -t other_refs < <(
-            git for-each-ref --merged="$branch" --no-merged="$last" \
-                --exclude="refs/heads/$branch" --omit-empty \
-                --format='%(if:equals=)%(worktreepath)%(then)%(refname)%(end)' refs/heads
-        )
-        # `git replay` stops at the first conflict without changing anything
-        git replay --ref-action=update --onto "$upstream" "$last..$branch" "${other_refs[@]}" || {
+        # Apply only branches without worktrees in the ref transaction.
+        # Moving a checked-out ref directly leaves its index out of sync.
+        changes=$(git replay --contained --ref-action=print --onto "$upstream" "$last..$branch") || {
             echo "Conflict, run: wt switch $branch && git rebase --update-refs --onto $upstream $last" >&2
             return 1
         }
+        if [ -z "$changes" ]; then
+            return 0
+        fi
+        local -a other_refs=()
+        while read -r _ ref new old; do
+            if [ -n "${worktrees[$ref]-}" ]; then
+                rewritten[$old]=$new
+            else
+                other_refs+=("update $ref $new $old")
+            fi
+        done <<< "$changes"
+        printf '%s\n' "${other_refs[@]}" | git update-ref --stdin || return
     fi
+
+    local failed=0
+    for ref in "${!worktrees[@]}"; do
+        old=${tips[$ref]}
+        new=${rewritten[$old]-}
+        if [ -n "$new" ] && [ "$ref" != "$target" ]; then
+            _rebase_merged_worktree "${worktrees[$ref]}" "$ref" "$old" "$new" || failed=1
+        fi
+    done
+    return "$failed"
+}
+
+_rebase_merged_worktree() {
+    local worktree=$1 ref=$2 old=$3 new=$4 status
+    if [ "$(git -C "$worktree" symbolic-ref -q HEAD)" != "$ref" ] ||
+       [ "$(git -C "$worktree" rev-parse HEAD)" != "$old" ]; then
+        echo "Skipping $ref because its worktree changed" >&2
+        return 0
+    fi
+    status=$(git -C "$worktree" status --porcelain -unormal --ignore-submodules=none) || return
+    if [ -n "$status" ]; then
+        echo "Skipping $ref because $worktree has local changes" >&2
+        return 0
+    fi
+    git -C "$worktree" switch --no-overwrite-ignore -C "${ref#refs/heads/}" "$new"
 }
