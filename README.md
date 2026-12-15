@@ -100,3 +100,24 @@ It replaces the previous script only after capturing all running Codex panes
 in the selected Herdr session. If Herdr has no session ID for a pane, the
 command checks the foreground Codex process for its open conversation file.
 It can also save an explicit `codex resume <id>` waiting at the directory prompt.
+
+## Clean up `/tmp` between reboots
+
+Agent scratch files can fill the RAM-backed `/tmp` before systemd’s default
+10-day cleanup age. To shorten it to 3 days, run `sudoedit /etc/tmpfiles.d/tmp.conf`
+and add the rules below. The local file overrides the packaged `tmp.conf`, so
+include the second line to keep the 30-day cleanup age for `/var/tmp`.
+
+```text
+q /tmp     1777 root root 3d
+q /var/tmp 1777 root root 30d
+```
+
+The daily cleanup timer picks up the new age on its next run. To preview which
+entries are already eligible, run
+
+```sh
+sudo systemd-tmpfiles --clean --dry-run --prefix=/tmp
+```
+
+To remove those entries now, rerun the command without `--dry-run`.
